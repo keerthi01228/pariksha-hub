@@ -121,10 +121,5 @@ docker compose kill card-worker
 - **Worker Scaling**: `docker compose up -d --scale card-worker=3`
 - **Fault Injection / Crash Test**: `docker compose kill card-worker`
 
-### 4. Walkthrough Script (3-Minute Video Guide)
-1. **0:00 - 0:45**: Architecture introduction, strict database isolation, and one-command startup (`docker compose up --build -d --wait`).
-2. **0:45 - 1:30**: Demonstrating Scenario 1 (payment callbacks with idempotency) and Scenario 2 (deterministic allocation with tie-breaking and capacity limits).
-3. **1:30 - 2:15**: Demonstrating Scenario 4 (worker crash resilience and redelivery) and Scenario 7 (resumable multi-chunk scanning uploads with S3 and deduplication).
-4. **2:15 - 3:00**: Demonstrating Scenario 10 (versioned answer key re-scoring and audit history) and running test suites (`npm test`).
 
 
