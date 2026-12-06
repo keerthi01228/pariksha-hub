@@ -1,0 +1,7 @@
+{
+  "name": "@parikshahub/candidate",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@parikshahub/shared": "*", "drizzle-orm": "^0.44.0" }
+}
