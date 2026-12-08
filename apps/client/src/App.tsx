@@ -7,11 +7,12 @@ export default function App() {
   const [examId, setExamId] = useState("exam-1");
   const [sessionId, setSessionId] = useState("session-1");
   const [resData, setResData] = useState<any>(null);
+  const [lastEndpoint, setLastEndpoint] = useState<string>("");
   const [err, setErr] = useState("");
   const [showRaw, setShowRaw] = useState(false);
 
   const callApi = async (url: string, body: any) => {
-    setErr(""); setResData(null); setShowRaw(false);
+    setErr(""); setResData(null); setShowRaw(false); setLastEndpoint(url);
     try {
       const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const text = await r.text();
@@ -26,34 +27,107 @@ export default function App() {
       }
       setResData(d);
     } catch (e: any) {
-      setErr(e.message || "Network request failed.");
+      if (!navigator.onLine || e.message?.includes("Failed to fetch") || e.message?.includes("NetworkError")) {
+        setErr("Unable to connect to the server. Please check whether the backend services are running.");
+      } else if (e.message?.includes("Server error")) {
+        setErr("The operation could not be completed. Please try again.");
+      } else {
+        setErr(e.message || "The operation could not be completed. Please try again.");
+      }
     }
   };
 
   const renderReadableResult = () => {
     if (!resData) return null;
+
+    let title = "Operation Successful";
+    let message = "The operation completed successfully.";
+    const isPayment = lastEndpoint.includes("payments/callbacks");
+    const isAllocation = lastEndpoint.includes("allocations/run");
+    const isScanningChunk = lastEndpoint.includes("/chunks/");
+    const isScanningFinalize = lastEndpoint.includes("/finalize");
+    const isKeyPublish = lastEndpoint.includes("/keys");
+    const isScoring = lastEndpoint.includes("/score");
+
+    if (isPayment) {
+      if (resData.duplicate) {
+        title = "Payment Callback Already Processed";
+        message = "This payment callback was already processed. No duplicate payment was created.";
+      } else {
+        title = "Payment Verification Successful";
+        message = "Payment verification completed successfully.";
+      }
+    } else if (isAllocation) {
+      title = "Candidate Allocation Successful";
+      message = typeof resData.total === "number"
+        ? `Candidate allocation completed successfully. Processed ${resData.total} candidate(s).`
+        : "Candidate allocation completed successfully.";
+    } else if (isScanningChunk) {
+      if (resData.status === "FINALIZED") {
+        title = "Scanning Session Already Finalized";
+        message = "This scanning session is already finalized. No additional chunks can be uploaded.";
+      } else if (resData.duplicate) {
+        title = "Scan Chunk Already Received";
+        message = "This chunk was already received. No duplicate upload was created.";
+      } else {
+        title = "Scan Chunk Upload Successful";
+        message = "Scan chunk uploaded successfully.";
+      }
+    } else if (isScanningFinalize) {
+      if (resData.duplicate) {
+        title = "Scanning Session Already Finalized";
+        message = "This scanning session was already finalized.";
+      } else {
+        title = "Scanning Session Finalized";
+        message = "Scanning session finalized successfully.";
+      }
+    } else if (isKeyPublish) {
+      if (resData.published === true) {
+        title = "Answer Key Published";
+        message = "Answer key published successfully.";
+      } else {
+        title = "Answer Key Publication Status";
+        message = "Answer key publication request processed.";
+      }
+    } else if (isScoring) {
+      title = "Candidate Evaluation Successful";
+      message = "Candidate evaluation completed successfully.";
+    }
+
     return (
-      <div style={{ marginTop: "16px", padding: "12px", background: "#e8f8f5", border: "1px solid #a3e4d7", borderRadius: "4px" }}>
-        <h3 style={{ margin: "0 0 8px 0", fontSize: "15px", color: "#117a65" }}>Operation Successful</h3>
-        <ul style={{ margin: 0, paddingLeft: "20px", fontSize: "13px", lineHeight: "1.6", color: "#2c3e50" }}>
-          {resData.reference && <li><strong>Payment Reference:</strong> {resData.reference}</li>}
-          {resData.status && <li><strong>Status:</strong> {resData.status}</li>}
-          {resData.candidateId && <li><strong>Candidate ID:</strong> {resData.candidateId}</li>}
-          {resData.centreId !== undefined && <li><strong>Assigned Centre:</strong> {resData.centreId || "Unallocated"}</li>}
-          {resData.total !== undefined && <li><strong>Total Processed:</strong> {resData.total}</li>}
-          {resData.chunkIndex !== undefined && <li><strong>Chunk Index:</strong> {resData.chunkIndex} (Duplicate: {String(resData.duplicate)})</li>}
-          {resData.sessionId && <li><strong>Session ID:</strong> {resData.sessionId}</li>}
-          {resData.finalized && <li><strong>Session Finalized:</strong> Yes</li>}
-          {resData.version !== undefined && <li><strong>Key Version:</strong> {resData.version}</li>}
-          {resData.score !== undefined && <li><strong>Calculated Score:</strong> {resData.score}</li>}
-          {resData.eventId && <li><strong>Event ID:</strong> {resData.eventId}</li>}
-          {resData.published && <li><strong>Answer Key Published:</strong> Successfully</li>}
-        </ul>
+      <div style={{ marginTop: "16px", padding: "16px", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "6px" }}>
+        <h3 style={{ margin: "0 0 6px 0", fontSize: "16px", fontWeight: "bold", color: "#166534" }}>{title}</h3>
+        <p style={{ margin: "0 0 12px 0", fontSize: "13px", color: "#15803d" }}>{message}</p>
+
+        <div style={{ background: "#ffffff", border: "1px solid #dcfce7", borderRadius: "4px", padding: "10px 12px" }}>
+          <ul style={{ margin: 0, paddingLeft: "20px", fontSize: "13px", lineHeight: "1.8", color: "#1e293b" }}>
+            {resData.reference !== undefined && <li><strong>Payment Reference:</strong> {resData.reference}</li>}
+            {resData.candidateId !== undefined && <li><strong>Candidate ID:</strong> {resData.candidateId}</li>}
+            {resData.status !== undefined && <li><strong>Status:</strong> {resData.status}</li>}
+            {resData.total !== undefined && <li><strong>Total Processed:</strong> {resData.total}</li>}
+            {Array.isArray(resData.allocations) && resData.allocations.length > 0 && (
+              <li><strong>Allocations:</strong> {resData.allocations.map((a: any) => `${a.candidateId} → ${a.centreId || "Unallocated"} (${a.status})`).join(", ")}</li>
+            )}
+            {resData.chunkIndex !== undefined && <li><strong>Chunk Index:</strong> {resData.chunkIndex}</li>}
+            {resData.duplicate !== undefined && <li><strong>Duplicate Status:</strong> {resData.duplicate ? "Yes (Deduplicated)" : "No (New)"}</li>}
+            {resData.sessionId !== undefined && <li><strong>Session ID:</strong> {resData.sessionId}</li>}
+            {resData.finalized !== undefined && <li><strong>Session Finalized:</strong> {resData.finalized ? "Yes" : "No"}</li>}
+            {resData.version !== undefined && <li><strong>Key Version:</strong> {resData.version}</li>}
+            {resData.score !== undefined && <li><strong>Calculated Score:</strong> {resData.score}</li>}
+            {resData.eventId !== undefined && <li><strong>Event ID:</strong> {resData.eventId}</li>}
+            {resData.published !== undefined && <li><strong>Publication Status:</strong> {resData.published === true ? "Published Successfully" : String(resData.published)}</li>}
+          </ul>
+        </div>
+
         <div style={{ marginTop: "12px" }}>
-          <button onClick={() => setShowRaw(!showRaw)} style={{ background: "none", border: "none", color: "#2980b9", cursor: "pointer", fontSize: "12px", textDecoration: "underline", padding: 0 }}>
+          <button onClick={() => setShowRaw(!showRaw)} style={{ background: "none", border: "none", color: "#2563eb", cursor: "pointer", fontSize: "13px", fontWeight: 500, textDecoration: "underline", padding: 0 }}>
             {showRaw ? "Hide Technical Response" : "View Technical Response"}
           </button>
-          {showRaw && <pre className="response">{JSON.stringify(resData, null, 2)}</pre>}
+          {showRaw && (
+            <pre className="bg-slate-900 text-emerald-400 p-4 rounded text-xs overflow-x-auto mt-2" style={{ maxHeight: "250px" }}>
+              {JSON.stringify(resData, null, 2)}
+            </pre>
+          )}
         </div>
       </div>
     );
