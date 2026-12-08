@@ -191,7 +191,7 @@ export default function App() {
           </div>
         )}
         {err && <div className="p-3 bg-red-50 text-red-700 rounded text-xs border border-red-200">Error: {err}</div>}
-        {resData && <pre className="bg-slate-900 text-emerald-400 p-4 rounded text-xs overflow-x-auto">{JSON.stringify(resData, null, 2)}</pre>}
+        {renderReadableResult()}
       </main>
     </div>
   );
