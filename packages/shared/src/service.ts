@@ -47,7 +47,7 @@ export async function initService(o: ServiceOptions): Promise<ServiceContext> {
       log.info("event processed", { type: e.type, eventId: e.eventId, result: r });
     }, { log, prefetch: 10 });
   }
-  const app = createApp({ service: o.service, checks: [
+  const app = createApp({ service: o.service, pool, checks: [
     { name: "postgres", check: async () => { await pool.query("select 1"); } },
     { name: "redis", check: async () => { if ((await redis.ping()) !== "PONG") throw new Error("redis"); } },
     { name: "broker", check: async () => { await amqp.channel.checkExchange(o.exchange); } },

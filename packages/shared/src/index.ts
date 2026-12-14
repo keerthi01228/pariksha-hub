@@ -15,3 +15,7 @@ export * from "./s3";
 export * from "./service";
 export * from "./worker";
 export * from "./simulator";
+export * from "./auth";
+export * from "./rbac";
+
+
